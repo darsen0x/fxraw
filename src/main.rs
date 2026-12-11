@@ -30,7 +30,7 @@ enum Commands {
         file: String,
     },
 
-    /// Disable macOS PTP daemons so the camera can be used without sudo (requires sudo, one-time)
+    /// Disable macOS PTP daemons and install exiftool (requires sudo, one-time)
     Setup {
         /// Re-enable the PTP daemons (undo a previous setup)
         #[arg(long)]
@@ -149,6 +149,9 @@ fn main() {
                     eprintln!("Error: {e}");
                     std::process::exit(1);
                 }
+            }
+            if !undo {
+                println!("\n{}", fuji::ensure_exiftool());
             }
         }
         Commands::Project { subcommand } => match subcommand {

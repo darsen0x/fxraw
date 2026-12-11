@@ -16,22 +16,22 @@ pub struct RafMeta {
     pub dynamic_range: Option<u32>,
 }
 
-/// Minimum ISO required for each DR level on X-Trans 5 (X100VI).
-/// DR200 uses 1-stop underexposure → needs 2× base ISO (400).
-/// DR400 uses 2-stop underexposure → needs 4× base ISO (800).
+/// Minimum ISO required for each DR level on X-Trans 5 HR (X100VI, base ISO 125).
+/// DR200 uses 1-stop underexposure → needs 2× base ISO (250).
+/// DR400 uses 2-stop underexposure → needs 4× base ISO (500).
 pub fn min_iso_for_dr(dr: u32) -> u32 {
     match dr {
-        400 => 800,
-        200 => 400,
+        400 => 500,
+        200 => 250,
         _ => 0,
     }
 }
 
 /// Highest DR the camera can apply given the shooting ISO.
 pub fn max_dr_for_iso(iso: u32) -> u32 {
-    if iso >= 800 {
+    if iso >= 500 {
         400
-    } else if iso >= 400 {
+    } else if iso >= 250 {
         200
     } else {
         100
@@ -48,7 +48,7 @@ pub struct DrClampResult {
 ///
 /// Two hard constraints (violating either produces green/corrupt output):
 ///
-///   1. ISO floor: DR200 needs ISO 400+, DR400 needs ISO 800+.
+///   1. ISO floor: DR200 needs ISO 250+, DR400 needs ISO 500+ (X100VI base ISO 125).
 ///
 ///   2. Max 1-stop increase from shooting DR. The raw data only has headroom
 ///      for one additional stop of DR expansion beyond what was captured.
@@ -57,6 +57,14 @@ pub struct DrClampResult {
 pub fn clamp_dr(recipe_dr: u32, iso: Option<u32>, shot_dr: Option<u32>) -> DrClampResult {
     let mut dr = recipe_dr;
     let mut warnings = Vec::new();
+
+    if iso.is_none() && shot_dr.is_none() && dr > 100 {
+        warnings.push(format!(
+            "DR: Could not read RAF metadata (is `exiftool` installed? Run `brew install exiftool`). \
+             Clamping DR{dr} → DR100 to prevent green/corrupt output."
+        ));
+        return DrClampResult { dr: 100, warnings };
+    }
 
     if let Some(iso) = iso {
         let iso_max = max_dr_for_iso(iso);
@@ -84,43 +92,119 @@ pub fn clamp_dr(recipe_dr: u32, iso: Option<u32>, shot_dr: Option<u32>) -> DrCla
     DrClampResult { dr, warnings }
 }
 
+/// Locate the `exiftool` binary, checking common Homebrew locations as fallback
+/// (e.g. when running under `sudo` with a restricted PATH).
+pub fn find_exiftool() -> Option<&'static str> {
+    for candidate in ["exiftool", "/opt/homebrew/bin/exiftool", "/usr/local/bin/exiftool"] {
+        if Command::new(candidate)
+            .arg("-ver")
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Check that `exiftool` is installed (needed for RAF ISO/DR clamping to avoid
+/// green/corrupt output on DR200/DR400 recipes), installing it via Homebrew if
+/// missing. Runs `brew` as `SUDO_USER` when invoked under `sudo`.
+pub fn ensure_exiftool() -> String {
+    if let Some(path) = find_exiftool() {
+        return format!("exiftool: OK ({path})");
+    }
+
+    let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew", "brew"]
+        .into_iter()
+        .find(|b| Command::new(b).arg("--version").output().is_ok_and(|o| o.status.success()));
+
+    let Some(brew_bin) = brew else {
+        return "Warning: exiftool is not installed and Homebrew was not found.\n\
+                Install exiftool manually (needed for DR clamping and `fxraw analyse`)."
+            .into();
+    };
+
+    eprintln!("exiftool not found — installing via Homebrew...");
+    let status = if let Ok(sudo_user) = std::env::var("SUDO_USER") {
+        Command::new("sudo")
+            .args(["-u", &sudo_user, brew_bin, "install", "exiftool"])
+            .status()
+    } else {
+        Command::new(brew_bin).args(["install", "exiftool"]).status()
+    };
+
+    match status {
+        Ok(s) if s.success() => "exiftool: installed via Homebrew.".into(),
+        _ => "Warning: failed to install exiftool automatically. Run `brew install exiftool` manually.".into(),
+    }
+}
+
+fn parse_dr_value(val: &str) -> Option<u32> {
+    match val.trim() {
+        "Standard" => Some(100),
+        "Wide1" | "Wide 1" => Some(200),
+        "Wide2" | "Wide 2" => Some(400),
+        s => s.trim_end_matches('%').parse::<u32>().ok(),
+    }
+}
+
+fn parse_raf_meta_output(stdout: &str) -> RafMeta {
+    let mut iso = None;
+    let mut dev_dr = None;
+    let mut fallback_dr = None;
+
+    for line in stdout.lines() {
+        let Some((key, val)) = line.split_once(':') else {
+            continue;
+        };
+        let key = key.trim();
+        let val = val.trim();
+        match key {
+            "ISO" if iso.is_none() => {
+                iso = val.parse::<u32>().ok();
+            }
+            "DevelopmentDynamicRange" if dev_dr.is_none() => {
+                dev_dr = parse_dr_value(val);
+            }
+            "DynamicRange" if fallback_dr.is_none() => {
+                fallback_dr = parse_dr_value(val);
+            }
+            _ => {}
+        }
+    }
+
+    RafMeta {
+        iso,
+        dynamic_range: dev_dr.or(fallback_dr),
+    }
+}
+
 pub fn read_raf_meta(path: &str) -> RafMeta {
-    let output = Command::new("exiftool")
-        .args(["-s", "-s", "-s", "-ISO", "-FujiFilm:DynamicRange"])
+    let Some(exiftool) = find_exiftool() else {
+        return RafMeta {
+            iso: None,
+            dynamic_range: None,
+        };
+    };
+
+    let output = Command::new(exiftool)
+        .args([
+            "-s1",
+            "-ISO",
+            "-FujiFilm:DevelopmentDynamicRange",
+            "-FujiFilm:DynamicRange",
+        ])
         .arg(path)
         .output();
 
-    let (iso, dr) = match output {
-        Ok(o) if o.status.success() => {
-            let stdout = String::from_utf8_lossy(&o.stdout);
-            let mut iso = None;
-            let mut dr = None;
-            for line in stdout.lines() {
-                let line = line.trim();
-                if iso.is_none() {
-                    if let Ok(v) = line.parse::<u32>() {
-                        iso = Some(v);
-                        continue;
-                    }
-                }
-                if dr.is_none() {
-                    let dr_val = match line {
-                        "Standard" => Some(100),
-                        "Wide1" | "Wide 1" => Some(200),
-                        "Wide2" | "Wide 2" => Some(400),
-                        s => s.trim_end_matches('%').parse::<u32>().ok(),
-                    };
-                    if let Some(v) = dr_val {
-                        dr = Some(v);
-                    }
-                }
-            }
-            (iso, dr)
-        }
-        _ => (None, None),
-    };
-
-    RafMeta { iso, dynamic_range: dr }
+    match output {
+        Ok(o) if o.status.success() => parse_raf_meta_output(&String::from_utf8_lossy(&o.stdout)),
+        _ => RafMeta {
+            iso: None,
+            dynamic_range: None,
+        },
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -419,14 +503,24 @@ fn develop(
     recipe: &RecipeSettings,
     ui: &ConvertProgress,
 ) -> Result<Vec<u8>, String> {
-    // Step A: Send ObjectInfo via 0x900C
+    // Step A: Send ObjectInfo via 0x900C (if Device Busy from an interrupted run,
+    // delete any leftover converted object from the camera buffer and retry once)
     ui.step(1, "sending object info…");
     let obj_info = ptp::build_object_info(
         PTP_OFC_FUJI_RAW_UPLOAD,
         raf_data.len() as u32,
         "FUP_FILE.dat",
     );
-    let resp = camera.vendor_send(FUJI_OC_SEND_OBJECT_INFO, &[0, 0, 0], &obj_info)?;
+    let mut resp = camera.vendor_send(FUJI_OC_SEND_OBJECT_INFO, &[0, 0, 0], &obj_info)?;
+    if resp.code == 0x2019 {
+        ui.step_detail("-> 0x2019 (Device Busy), clearing leftover camera buffer…");
+        if let Ok(handles) = camera.get_object_handles(0xFFFFFFFF, 0, 0) {
+            for handle in handles {
+                let _ = camera.delete_object(handle);
+            }
+        }
+        resp = camera.vendor_send(FUJI_OC_SEND_OBJECT_INFO, &[0, 0, 0], &obj_info)?;
+    }
     ui.step_detail(&format!(
         "-> 0x{:04X} ({})",
         resp.code,
@@ -774,5 +868,47 @@ fn print_hex_dump(data: &[u8], max_bytes: usize) {
     }
     if data.len() > max_bytes {
         println!("  ... ({} more bytes)", data.len() - max_bytes);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_raf_meta_prefers_development_dynamic_range() {
+        let out = "ISO                             : 500\n\
+                   DevelopmentDynamicRange         : 400\n\
+                   DynamicRange                    : Standard\n";
+        let meta = parse_raf_meta_output(out);
+        assert_eq!(meta.iso, Some(500));
+        assert_eq!(meta.dynamic_range, Some(400));
+    }
+
+    #[test]
+    fn parse_raf_meta_falls_back_to_dynamic_range_when_dev_dr_absent() {
+        let out = "ISO                             : 125\n\
+                   DynamicRange                    : Standard\n";
+        let meta = parse_raf_meta_output(out);
+        assert_eq!(meta.iso, Some(125));
+        assert_eq!(meta.dynamic_range, Some(100));
+    }
+
+    #[test]
+    fn clamp_dr_respects_x100vi_iso_floors_and_missing_meta() {
+        // ISO 125 -> DR100
+        assert_eq!(clamp_dr(400, Some(125), Some(100)).dr, 100);
+        // ISO 250 -> DR200
+        assert_eq!(clamp_dr(400, Some(250), Some(200)).dr, 200);
+        assert_eq!(clamp_dr(400, Some(250), Some(100)).dr, 200);
+        // ISO 500 -> DR400 when shot at DR200 or DR400
+        assert_eq!(clamp_dr(400, Some(500), Some(400)).dr, 400);
+        assert_eq!(clamp_dr(400, Some(500), Some(200)).dr, 400);
+        // ISO 500 shot at DR100 -> max 1-stop increase = DR200
+        assert_eq!(clamp_dr(400, Some(500), Some(100)).dr, 200);
+        // Missing metadata (no exiftool) -> safe fallback to DR100 with warning
+        let missing = clamp_dr(400, None, None);
+        assert_eq!(missing.dr, 100);
+        assert!(!missing.warnings.is_empty());
     }
 }
