@@ -8488,5 +8488,31 @@
       "name": "Fuji X Weekly",
       "url": "https://fujixweekly.com/recipes/"
     }
+  },
+  {
+    "name": "Firenze",
+    "slug": "firenze",
+    "film_sim": "classic-neg",
+    "dynamic_range": 100,
+    "highlight": -2,
+    "shadow": 1,
+    "color": 3,
+    "noise_reduction": -4,
+    "sharpness": 0,
+    "clarity": 0,
+    "grain": "strong",
+    "grain_size": "large",
+    "chrome_effect": "strong",
+    "chrome_blue": "weak",
+    "white_balance": "auto",
+    "wb_shift_r": 3,
+    "wb_shift_b": -4,
+    "iso": "Auto, ISO 400 up to ISO 6400",
+    "exposure_comp": "0 to +1",
+    "source": {
+      "name": "Fujifilm Simulations",
+      "url": "https://filmsimrecipes.com/project/firenze/",
+      "author": "@paomees"
+    }
   }
 ]
