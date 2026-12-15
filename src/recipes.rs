@@ -58,6 +58,10 @@ pub struct Recipe {
     pub iso: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exposure_comp: Option<String>,
+    /// Optional 3D `.cube` LUT applied after camera development
+    /// (`builtin:gr2-positive-film` or path to a `.cube` file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lut: Option<String>,
     /// Where the recipe comes from (site, post, author).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<RecipeSource>,
@@ -157,6 +161,7 @@ impl Recipe {
             chrome_blue: Self::parse_chrome(&self.chrome_blue),
             dynamic_range: self.dynamic_range,
             exposure_comp: None,
+            lut: self.lut.clone(),
         }
     }
 }
@@ -257,6 +262,9 @@ pub fn show_recipe(r: &Recipe) {
     let hl = r.highlight.map(|v| fmt(v)).unwrap_or("0".into());
     let sh = r.shadow.map(|v| fmt(v)).unwrap_or("0".into());
     row("Tone", format!("highlight:{hl}  shadow:{sh}"));
+    if let Some(ref lut) = r.lut {
+        row("3D LUT", lut.clone());
+    }
 
     let fmti = |v: f64| -> String {
         if v == 0.0 { "0".into() } else { format!("{:+}", v as i32) }
@@ -417,6 +425,11 @@ impl Recipe {
         range("clarity", self.clarity, -5.0, 5.0, 1.0)?;
         range("WB shift R", self.wb_shift_r, -9.0, 9.0, 1.0)?;
         range("WB shift B", self.wb_shift_b, -9.0, 9.0, 1.0)?;
+        if let Some(ref lut) = self.lut {
+            if !crate::lut::is_valid_spec(lut) {
+                return Err(format!("invalid LUT \"{lut}\" (expected builtin:gr2-positive-film or a .cube file path)"));
+            }
+        }
         Ok(())
     }
 }

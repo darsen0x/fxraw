@@ -42,5 +42,28 @@
     "source": {
       "name": "Neutral zeroed Provia base for 3D LUTs"
     }
+  },
+  {
+    "name": "Ricoh GR II Positive Film (True 2-Step LUT)",
+    "slug": "ricoh-gr2-positive-film-lut",
+    "film_sim": "provia",
+    "dynamic_range": 100,
+    "highlight": 0,
+    "shadow": 0,
+    "color": 0,
+    "noise_reduction": 0,
+    "sharpness": 0,
+    "clarity": 0,
+    "grain": "off",
+    "chrome_effect": "off",
+    "chrome_blue": "off",
+    "white_balance": "auto",
+    "wb_shift_r": 0,
+    "wb_shift_b": 0,
+    "exposure_comp": "0",
+    "lut": "builtin:gr2-positive-film",
+    "source": {
+      "name": "2-step: X100VI Provia Clean + calibrated Ricoh GR II v3.00 3D LUT"
+    }
   }
 ]

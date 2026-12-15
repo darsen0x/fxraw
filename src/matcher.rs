@@ -1248,6 +1248,7 @@ impl Params {
             chrome_blue: Some(self.blue),
             dynamic_range: Some(self.dr),
             exposure_comp: Some(thirds_to_millis(self.ev_thirds)),
+            lut: None,
         }
     }
 

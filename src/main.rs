@@ -88,6 +88,10 @@ enum Commands {
         #[arg(short, long, value_name = "EV", allow_hyphen_values = true)]
         exposure_comp: Option<String>,
 
+        /// Apply a 3D .cube LUT after camera conversion (`builtin:gr2-positive-film` or path to .cube)
+        #[arg(long, value_name = "PATH")]
+        lut: Option<String>,
+
         /// Show detailed step-by-step output (default: clean progress display)
         #[arg(short = 'v', long)]
         verbose: bool,
@@ -167,6 +171,7 @@ fn main() {
             grain,
             grain_size,
             exposure_comp,
+            lut,
             verbose,
         } => {
             let ui = ui::ConvertProgress::new(verbose, inputs.len());
@@ -195,7 +200,7 @@ fn main() {
                 Default::default()
             };
 
-            settings.merge_cli(film_sim, grain, grain_size, ev);
+            settings.merge_cli(film_sim, grain, grain_size, ev, lut);
 
             let suffix = recipe.as_deref().unwrap_or("converted");
 

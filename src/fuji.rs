@@ -538,6 +538,12 @@ fn develop(
                             }
                         }
 
+                        if let Some(ref lut_spec) = recipe.lut {
+                            ui.step_detail(&format!("Applying 3D LUT ({lut_spec})..."));
+                            let graded = crate::lut::apply_to_jpeg(&data, lut_spec)?;
+                            return Ok(graded);
+                        }
+
                         return Ok(data);
                     }
                     Err(e) => {

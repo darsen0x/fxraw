@@ -359,6 +359,9 @@ pub struct RecipeSettings {
     pub dynamic_range: Option<u32>,
     /// Exposure compensation in millis (EV × 1000), e.g. 333 = +1/3 EV
     pub exposure_comp: Option<i32>,
+    /// Optional 3D `.cube` LUT applied to the camera JPEG in step 2
+    /// (`builtin:gr2-positive-film` or a `.cube` file path).
+    pub lut: Option<String>,
 }
 
 impl RecipeSettings {
@@ -379,6 +382,7 @@ impl RecipeSettings {
             && self.chrome_blue.is_none()
             && self.dynamic_range.is_none()
             && self.exposure_comp.is_none()
+            && self.lut.is_none()
     }
 
     pub fn summary(&self) -> String {
@@ -437,6 +441,9 @@ impl RecipeSettings {
         if let Some(millis) = self.exposure_comp {
             parts.push(format!("EV: {}", format_ev(millis)));
         }
+        if let Some(ref lut) = self.lut {
+            parts.push(format!("LUT: {lut}"));
+        }
         if parts.is_empty() {
             "camera defaults".to_string()
         } else {
@@ -451,6 +458,7 @@ impl RecipeSettings {
         grain: Option<GrainEffect>,
         grain_size: Option<GrainSize>,
         exposure_comp: Option<i32>,
+        lut: Option<String>,
     ) {
         if let Some(fs) = film_sim {
             self.film_sim = Some(fs);
@@ -463,6 +471,9 @@ impl RecipeSettings {
         }
         if let Some(ev) = exposure_comp {
             self.exposure_comp = Some(ev);
+        }
+        if let Some(l) = lut {
+            self.lut = Some(l);
         }
     }
 }
