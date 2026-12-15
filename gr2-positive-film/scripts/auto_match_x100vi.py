@@ -130,7 +130,25 @@ def ciede2000(lab1: tuple[float, float, float], lab2: tuple[float, float, float]
 # Pure-Python ColorChecker 24-patch sampler via macOS `sips`
 # ---------------------------------------------------------------------------
 
-def sample_colorchecker_24(jpg_path: Path) -> list[list[float]]:
+# Exact normalized ColorChecker patch boxes for DPReview's x100vi.raf (immune to
+# shadow=-2 / extreme brightness where black grid borders brighten above threshold).
+X100VI_CC_COLS = [
+    (0.4075, 0.4363),
+    (0.4387, 0.4675),
+    (0.4700, 0.4981),
+    (0.5012, 0.5294),
+    (0.5325, 0.5606),
+    (0.5631, 0.5919),
+]
+X100VI_CC_ROWS = [
+    (0.1323, 0.1735),
+    (0.1782, 0.2205),
+    (0.2233, 0.2664),
+    (0.2702, 0.3114),
+]
+
+
+def sample_colorchecker_24(jpg_path: Path, use_fixed_x100vi: bool = True) -> list[list[float]]:
     with tempfile.NamedTemporaryFile(suffix=".bmp", delete=False) as tf:
         bmp_path = Path(tf.name)
     try:
@@ -152,34 +170,59 @@ def sample_colorchecker_24(jpg_path: Path) -> list[list[float]]:
     ch = bpp // 8
     stride = (w * ch + 3) & ~3
 
-    # Crop only the top-center ColorChecker region: x in [0.395W, 0.605W], y in [0.115H, 0.335H]
+    def sample_boxes(row_boxes: list[tuple[int, int]], col_boxes: list[tuple[int, int]]) -> list[list[float]]:
+        patches: list[list[float]] = []
+        for ry0, ry1 in row_boxes:
+            my = max(2, (ry1 - ry0) // 4)
+            for cx0, cx1 in col_boxes:
+                mx = max(2, (cx1 - cx0) // 4)
+                sr = sg = sb = cnt = 0
+                for img_y in range(ry0 + my, ry1 - my):
+                    bmp_y = img_y if top_down else (h - 1 - img_y)
+                    row_base = off + bmp_y * stride
+                    for img_x in range(cx0 + mx, cx1 - mx):
+                        p = row_base + img_x * ch
+                        sb += data[p]
+                        sg += data[p + 1]
+                        sr += data[p + 2]
+                        cnt += 1
+                patches.append([sr / cnt, sg / cnt, sb / cnt])
+        return patches
+
+    if use_fixed_x100vi:
+        r_boxes = [(int(round(a * h)), int(round(b * h))) for a, b in X100VI_CC_ROWS]
+        c_boxes = [(int(round(a * w)), int(round(b * w))) for a, b in X100VI_CC_COLS]
+        return sample_boxes(r_boxes, c_boxes)
+
+    # Adaptive fallback for non-X100VI images (e.g. dry-run on GR II photo)
     x0, x1 = int(0.395 * w), int(0.605 * w)
     y0, y1 = int(0.115 * h), int(0.335 * h)
     cw, ch_h = x1 - x0, y1 - y0
+    lumas = []
+    for ry in range(0, ch_h, 2):
+        img_y = y0 + ry
+        bmp_y = img_y if top_down else (h - 1 - img_y)
+        row_base = off + bmp_y * stride + x0 * ch
+        for rx in range(0, cw, 2):
+            p = row_base + rx * ch
+            lumas.append(data[p] + data[p + 1] + data[p + 2])
+    lumas.sort()
+    # Black border is around the 15th percentile; threshold safely above it
+    luma_thresh = lumas[int(len(lumas) * 0.25)] + 45
 
-    # Read cropped RGB pixels into flat lists
-    crop_r = bytearray(cw * ch_h)
-    crop_g = bytearray(cw * ch_h)
-    crop_b = bytearray(cw * ch_h)
     col_hits = [0] * cw
     row_hits = [0] * ch_h
-
     for ry in range(ch_h):
         img_y = y0 + ry
         bmp_y = img_y if top_down else (h - 1 - img_y)
         row_base = off + bmp_y * stride + x0 * ch
-        row_out = ry * cw
         rh = 0
         for rx in range(cw):
             p = row_base + rx * ch
             b, g, r = data[p], data[p + 1], data[p + 2]
-            idx = row_out + rx
-            crop_r[idx] = r
-            crop_g[idx] = g
-            crop_b[idx] = b
             mx = r if r >= g and r >= b else (g if g >= b else b)
             mn = r if r <= g and r <= b else (g if g <= b else b)
-            if (r + g + b) > 150 or (mx - mn) > 22:
+            if (r + g + b) > luma_thresh or (mx - mn) > 25:
                 col_hits[rx] += 1
                 rh += 1
         row_hits[ry] = rh
@@ -206,23 +249,7 @@ def sample_colorchecker_24(jpg_path: Path) -> list[list[float]]:
         raise RuntimeError(
             f"ColorChecker detection failed on {jpg_path.name}: found {len(c_runs)}x{len(r_runs)} grid"
         )
-
-    patches: list[list[float]] = []
-    for ry0, ry1 in r_runs:
-        my = max(2, (ry1 - ry0) // 4)
-        for cx0, cx1 in c_runs:
-            mx = max(2, (cx1 - cx0) // 4)
-            sr = sg = sb = cnt = 0
-            for py in range(ry0 + my, ry1 - my):
-                base = py * cw
-                for px in range(cx0 + mx, cx1 - mx):
-                    idx = base + px
-                    sr += crop_r[idx]
-                    sg += crop_g[idx]
-                    sb += crop_b[idx]
-                    cnt += 1
-            patches.append([sr / cnt, sg / cnt, sb / cnt])
-    return patches
+    return sample_boxes([(y0 + a, y0 + b) for a, b in r_runs], [(x0 + a, x0 + b) for a, b in c_runs])
 
 
 def evaluate_patches(patches: list[list[float]], target_rgb: list[list[float]]) -> dict:
@@ -650,7 +677,7 @@ def main() -> None:
     target_rgb = target_data["target_rgb"]
 
     if args.dry_run_image:
-        patches = sample_colorchecker_24(args.dry_run_image)
+        patches = sample_colorchecker_24(args.dry_run_image, use_fixed_x100vi=False)
         m = evaluate_patches(patches, target_rgb)
         print(f"Dry-run on {args.dry_run_image.name}:")
         print(f"  dE2000 = {m['dE2000']:.2f} (color={m['dE2000_color']:.2f}, neutral={m['dE2000_neutral']:.2f}, max={m['dE2000_max']:.2f})")
