@@ -6608,6 +6608,48 @@
     }
   },
   {
+    "name": "Positive Film Attempt 3A (Classic Chrome Tuned)",
+    "slug": "positive-film-attempt-3a",
+    "film_sim": "classic-chrome",
+    "dynamic_range": 100,
+    "highlight": -1,
+    "shadow": -0.5,
+    "color": 2,
+    "noise_reduction": -4,
+    "sharpness": 1,
+    "clarity": 0,
+    "grain": "off",
+    "chrome_effect": "weak",
+    "chrome_blue": "weak",
+    "wb_shift_r": 1,
+    "wb_shift_b": 1,
+    "exposure_comp": "+1/3",
+    "source": {
+      "name": "Ricoh GR II v3.00 firmware calibration (Attempt 3A)"
+    }
+  },
+  {
+    "name": "Positive Film Attempt 3B (Reala Ace Test)",
+    "slug": "positive-film-attempt-3b",
+    "film_sim": "reala-ace",
+    "dynamic_range": 100,
+    "highlight": -1.5,
+    "shadow": 0.5,
+    "color": -1,
+    "noise_reduction": -4,
+    "sharpness": 1,
+    "clarity": 0,
+    "grain": "off",
+    "chrome_effect": "weak",
+    "chrome_blue": "weak",
+    "wb_shift_r": 1,
+    "wb_shift_b": 1,
+    "exposure_comp": "+1/3",
+    "source": {
+      "name": "Ricoh GR II v3.00 firmware calibration (Attempt 3B)"
+    }
+  },
+  {
     "name": "Positive Film",
     "slug": "positive-film-reddit",
     "film_sim": "classic-chrome",
