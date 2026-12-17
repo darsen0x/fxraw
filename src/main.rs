@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use fxraw::profile::{parse_exposure_comp, FilmSimulation, GrainEffect, GrainSize};
-use fxraw::{analyse, config, detect, fuji, ptp, recipes, ui, web};
+use fxraw::{analyse, config, detect, fuji, ptp, recipes, studio, ui, web};
 
 #[derive(Parser)]
 #[command(name = "fxraw", version)]
@@ -45,6 +45,21 @@ enum Commands {
 
         /// Port to listen on (127.0.0.1 only)
         #[arg(short, long, default_value_t = 7878)]
+        port: u16,
+
+        /// Don't open the browser automatically
+        #[arg(long)]
+        no_open: bool,
+    },
+
+    /// Start the Film Studio web UI (Fuji recipes + LUTs + halation + grain + irregular scan borders + print frames)
+    Studio {
+        /// Folder whose RAF/JPG/PNG files are listed; exported JPEGs go into studio_exports/
+        #[arg(default_value = ".")]
+        dir: String,
+
+        /// Port to listen on (127.0.0.1 only)
+        #[arg(short, long, default_value_t = 7879)]
         port: u16,
 
         /// Don't open the browser automatically
@@ -140,6 +155,9 @@ fn main() {
         Commands::Analyse { file } => analyse::run(&file),
         Commands::Serve { dir, port, no_open } => {
             web::serve(std::path::Path::new(&dir), port, !no_open)
+        }
+        Commands::Studio { dir, port, no_open } => {
+            studio::serve(std::path::Path::new(&dir), port, !no_open)
         }
         Commands::Setup { undo } => {
             let result = if undo {

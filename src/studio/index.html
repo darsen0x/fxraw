@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fxraw Film Studio</title>
+<style>
+  :root {
+    --bg: #111214;
+    --panel: #17191d;
+    --card: #1e2127;
+    --card-hover: #252932;
+    --border: #2b303a;
+    --text: #eceef2;
+    --muted: #8b93a1;
+    --accent: #e5a94c;
+    --accent-dim: rgba(229, 169, 76, 0.14);
+    --danger: #e06c75;
+    --ok: #7bc96f;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 13px;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr) 364px;
+    grid-template-rows: 50px minmax(0, 1fr);
+    height: 100vh;
+  }
+
+  /* Header */
+  header {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    gap: 12px; min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 600; min-width: 0; }
+  .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .brand .sub {
+    color: var(--muted); font-weight: 400; font-size: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+  }
+  .header-mid { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px; background: var(--card);
+    border: 1px solid var(--border); font-size: 11px; color: var(--text);
+    white-space: nowrap;
+  }
+  .pill.cam-on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .pill.cam-off::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  button, select, input[type="text"] {
+    font-family: inherit; font-size: 12px; color: var(--text);
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 10px; outline: none;
+  }
+  button { cursor: pointer; transition: background 0.12s, border-color 0.12s; white-space: nowrap; }
+  button:hover:not(:disabled) { background: var(--card-hover); border-color: #3f4654; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent); color: #14120e; border-color: var(--accent); font-weight: 600;
+  }
+  button.primary:hover:not(:disabled) { background: #efb963; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover:not(:disabled) { color: var(--text); background: var(--card); }
+  button.small { padding: 4px 8px; font-size: 11px; }
+
+  /* Left rail */
+  .left {
+    background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden; min-width: 0; min-height: 0;
+  }
+  .rail-head {
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+  }
+  .dropzone {
+    margin: 10px; padding: 10px 8px; border: 1px dashed var(--border); border-radius: 8px;
+    text-align: center; color: var(--muted); font-size: 11px; cursor: pointer; line-height: 1.4;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
+  .filmstrip {
+    flex: 1; overflow-y: auto; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .thumb-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px;
+    border-radius: 7px; border: 1px solid transparent; cursor: pointer; background: var(--card);
+    min-width: 0;
+  }
+  .thumb-item:hover { border-color: #3a404c; }
+  .thumb-item.active { border-color: var(--accent); background: var(--accent-dim); }
+  .thumb-item img { width: 42px; height: 32px; object-fit: cover; border-radius: 4px; background: #000; flex-shrink: 0; }
+  .thumb-meta { min-width: 0; flex: 1; }
+  .thumb-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thumb-tag { font-size: 10px; color: var(--muted); margin-top: 1px; }
+
+  .presets-box {
+    border-top: 1px solid var(--border); padding: 10px; max-height: 42%; overflow-y: auto;
+  }
+  .presets-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    margin-bottom: 7px;
+  }
+  .preset-btn {
+    width: 100%; text-align: left; padding: 7px 9px; margin-bottom: 5px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+    white-space: normal;
+  }
+  .preset-btn:hover { border-color: var(--accent); }
+  .preset-btn .pn { font-weight: 600; font-size: 12px; color: var(--text); }
+  .preset-btn .pd { font-size: 10px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+
+  /* Center viewport */
+  .stage {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #1a1d22 0%, #0d0e11 100%);
+    overflow: hidden; padding: 26px; min-width: 0; min-height: 0;
+  }
+  .stage.can-pan { cursor: grab; }
+  .stage.panning { cursor: grabbing; }
+  .stage img {
+    display: block;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    user-select: none; -webkit-user-drag: none;
+    flex-shrink: 0;
+  }
+  .zoom-controls {
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .zoom-controls button {
+    padding: 2px 7px; font-size: 11px; border-radius: 999px;
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text);
+  }
+  .zoom-controls button.active {
+    background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
+  }
+  .empty-stage { text-align: center; color: var(--muted); max-width: 340px; line-height: 1.6; }
+  .stage-hud {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(20, 22, 26, 0.88); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 999px; padding: 5px 13px;
+    font-size: 11px; color: var(--muted); white-space: nowrap;
+  }
+  .toast {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(24, 26, 30, 0.96); border: 1px solid var(--accent);
+    color: var(--text); padding: 8px 14px; border-radius: 8px; font-size: 12px;
+    display: none; z-index: 20; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .toast.show { display: block; }
+  .toast.err { border-color: var(--danger); color: #ffb4ba; }
+
+  /* Right inspector: clean collapsible layer cards */
+  .right {
+    background: var(--panel); border-left: 1px solid var(--border);
+    overflow-y: auto; padding: 12px 12px 28px; display: flex; flex-direction: column; gap: 10px;
+    min-width: 0; min-height: 0;
+  }
+  .layer {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+    overflow: hidden; transition: border-color 0.15s; flex-shrink: 0;
+  }
+  .layer.is-on { border-color: rgba(229, 169, 76, 0.45); }
+  .layer-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; cursor: pointer; user-select: none;
+  }
+  .layer-head:hover { background: rgba(255,255,255,0.02); }
+  .layer-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .layer-chev {
+    font-size: 10px; color: var(--muted); transition: transform 0.15s; width: 12px; text-align: center;
+  }
+  .layer.open .layer-chev { transform: rotate(90deg); }
+  .layer-title { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .layer-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+
+  /* Toggle switch */
+  .switch {
+    position: relative; display: inline-block; width: 32px; height: 18px; flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .track {
+    position: absolute; inset: 0; background: #313640; border-radius: 999px;
+    transition: background 0.15s; cursor: pointer;
+  }
+  .switch .track::after {
+    content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px;
+    border-radius: 50%; background: #d5d9e2; transition: transform 0.15s;
+  }
+  .switch input:checked + .track { background: var(--accent); }
+  .switch input:checked + .track::after { transform: translateX(14px); background: #14120e; }
+
+  .layer-body {
+    display: none; padding: 10px 12px 12px; border-top: 1px solid var(--border);
+    flex-direction: column; gap: 11px;
+  }
+  .layer.open .layer-body { display: flex; }
+
+  /* Recipe list (no clipping!) */
+  .recipe-search { width: 100%; }
+  .recipe-list {
+    max-height: 185px; overflow-y: auto; border: 1px solid var(--border);
+    border-radius: 6px; background: var(--panel);
+  }
+  .recipe-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+  .recipe-row:last-child { border-bottom: none; }
+  .recipe-row:hover { background: var(--card-hover); }
+  .recipe-row.selected { background: var(--accent-dim); }
+  .recipe-row .rn { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recipe-row .rs {
+    font-size: 10px; color: var(--muted); background: var(--card);
+    padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+  .star-btn {
+    background: transparent; border: none; padding: 0 3px; font-size: 13px;
+    color: var(--muted); cursor: pointer; flex-shrink: 0; line-height: 1;
+  }
+  .star-btn:hover { color: var(--accent); background: transparent; }
+  .star-btn.on { color: var(--accent); }
+  .btn-row { display: flex; gap: 6px; }
+  .btn-row > button { flex: 1; }
+
+  /* Sliders & Segmented buttons */
+  .slider-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row label { color: var(--muted); font-size: 11.5px; }
+  .val { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .val.changed { color: var(--accent); font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 4px; }
+
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg button {
+    flex: 1; min-width: 58px; padding: 5px 6px; font-size: 11px;
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+  }
+  .seg button.active {
+    background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 600;
+  }
+
+  .swatches { display: flex; gap: 8px; align-items: center; }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--border); padding: 0;
+  }
+  .swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(229,169,76,0.3); }
+
+  details.sub-details {
+    border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px;
+  }
+  details.sub-details summary {
+    cursor: pointer; font-size: 11px; color: var(--muted); user-select: none; margin-bottom: 8px;
+  }
+  details.sub-details summary:hover { color: var(--text); }
+  .sub-grid { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+  .muted-note { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .guess-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 9px; display: none; flex-direction: column; gap: 5px;
+  }
+  .guess-box.show { display: flex; }
+  .guess-head { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .guess-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .guess-chip {
+    font-size: 11px; padding: 3px 7px; border-radius: 5px;
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .guess-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .guess-chip .pct { color: var(--accent); font-weight: 600; font-size: 10px; }
+  .versions-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 9px; display: none; flex-direction: column; gap: 6px;
+  }
+  .versions-box.show { display: flex; }
+  .versions-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+  }
+  .ver-nav { display: inline-flex; gap: 3px; }
+  .ver-nav button { padding: 1px 6px; font-size: 11px; }
+  .ver-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .ver-pill {
+    font-size: 11px; padding: 3px 8px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    cursor: pointer;
+  }
+  .ver-pill:hover { border-color: #495060; color: var(--text); }
+  .ver-pill.active {
+    background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 600;
+  }
+  .cached-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex-shrink: 0;
+  }
+  .full-select { width: 100%; min-width: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>fxraw Film Studio</span>
+      <button id="openFolderBtn" class="small" title="Scegli un'altra cartella di foto">📂 Apri cartella</button>
+      <span class="sub" id="folderLabel"></span>
+    </div>
+    <div class="header-mid">
+      <span class="pill" id="camBadge">Camera</span>
+      <span class="pill" id="baseBadge">Base: As Shot</span>
+      <span id="timingLabel" style="font-size:11px;color:var(--muted)"></span>
+    </div>
+    <div class="header-actions">
+      <button id="undoBtn" class="ghost" disabled title="Annulla (⌘Z)">↶ Annulla</button>
+      <button id="resetAllBtn" class="ghost" title="Disattiva tutti gli effetti">Reset</button>
+      <button id="peekBtn" title="Tieni premuto Spazio per confrontare">Originale</button>
+      <button id="saveBtn" class="primary" disabled>Salva Full-Res</button>
+      <button id="dlBtn" disabled>Scarica JPG</button>
+    </div>
+  </header>
+
+  <aside class="left">
+    <div class="rail-head">
+      <span>Foto</span>
+      <span id="imgCount">0</span>
+    </div>
+    <div class="dropzone" id="dropzone">
+      Trascina .RAF / .JPG / .PNG<br>oppure clicca per caricare
+      <input type="file" id="fileInput" accept=".raf,.RAF,.jpg,.jpeg,.JPG,.JPEG,.png,.PNG" multiple hidden>
+    </div>
+    <div class="filmstrip" id="filmstrip"></div>
+    <div class="presets-box">
+      <div class="presets-title">Look pronti</div>
+      <div id="presetsList"></div>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="toast" id="toast"></div>
+    <div class="empty-stage" id="emptyStage">
+      Seleziona una foto a sinistra oppure trascina un file <strong>.RAF</strong> o <strong>.JPG</strong> per iniziare.
+    </div>
+    <img id="previewImg" style="display:none" alt="Preview">
+    <div class="stage-hud" id="stageHud" style="display:none">
+      <span id="activeFileName"></span>
+      <span>·</span>
+      <span class="zoom-controls">
+        <button id="rotLeftBtn" title="Ruota 90° sinistra (Shift+R)">↺</button>
+        <button id="rotRightBtn" title="Ruota 90° destra (R)">↻</button>
+        <button id="crop45Btn" title="Ritaglia la foto in 4:5 per Instagram (bordo uniforme senza tagli)">✂ 4:5 IG</button>
+        <button id="zoomOutBtn" title="Riduci (-)">−</button>
+        <button id="zoomResetBtn" title="Adatta allo schermo (0)">Adatta</button>
+        <button id="zoomInBtn" title="Ingrandisci (+)">+</button>
+        <button id="loupeBtn" title="Lente 250% (doppio clic sulla foto)">🔍 Lente</button>
+      </span>
+      <span>·</span>
+      <span><strong>Spazio</strong> originale</span>
+    </div>
+  </main>
+
+  <aside class="right">
+    <!-- 1. FUJI RECIPE -->
+    <section class="layer open" id="layer_recipe">
+      <div class="layer-head" onclick="toggleOpen('layer_recipe')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">Ricetta Fuji</span>
+        </div>
+        <span class="layer-sub" id="recipeBadge">As Shot</span>
+      </div>
+      <div class="layer-body">
+        <div class="versions-box" id="versionsBox">
+          <div class="versions-head">
+            <span>Versioni provate</span>
+            <span class="ver-nav">
+              <button id="prevVerBtn" title="Ricetta precedente">◀</button>
+              <button id="nextVerBtn" title="Ricetta successiva">▶</button>
+            </span>
+          </div>
+          <div class="ver-pills" id="verPills"></div>
+        </div>
+        <div class="guess-box" id="guessBox">
+          <div class="guess-head" id="guessHead">Probabile in camera (As Shot)</div>
+          <div class="guess-chips" id="guessChips"></div>
+        </div>
+        <div class="seg" id="recipeTabSeg">
+          <button data-v="fav" class="active" id="tabFavBtn">★ Preferiti</button>
+          <button data-v="all" id="tabAllBtn">Tutte</button>
+        </div>
+        <input type="text" class="recipe-search" id="recipeFilter" placeholder="Cerca ricetta (es. provia, portra, gr2)...">
+        <div class="recipe-list" id="recipeList"></div>
+        <div class="btn-row">
+          <button id="developBtn" class="primary" disabled>Sviluppa su X100VI</button>
+          <button id="asShotBtn">As Shot</button>
+        </div>
+        <div class="muted-note" id="recipeHint">
+          Seleziona una ricetta e clicca Sviluppa sui file .RAF. Sui .JPG puoi passare direttamente agli effetti sotto.
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. LUT -->
+    <section class="layer" id="layer_lut">
+      <div class="layer-head" onclick="toggleOpen('layer_lut')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">LUT Pellicola</span>
+        </div>
+        <label class="switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="en_lut">
+          <span class="track"></span>
+        </label>
+      </div>
+      <div class="layer-body">
+        <div class="row" style="gap:6px">
+          <select id="lutSelect" class="full-select"></select>
+          <button class="small" id="uploadLutBtn">+ .cube</button>
+          <input type="file" id="lutInput" accept=".cube" hidden>
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Intensità LUT</label><span class="val" id="v_lut_strength">100%</span></div>
+          <input type="range" data-k="lut_strength" data-def="100" min="0" max="100" step="1" value="100">
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. IRREGULAR BLACK SCAN BORDER -->
+    <section class="layer" id="layer_gate">
+      <div class="layer-head" onclick="toggleOpen('layer_gate')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">Bordo Scansione (Nero)</span>
+        </div>
+        <label class="switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="en_gate">
+          <span class="track"></span>
+        </label>
+      </div>
+      <div class="layer-body">
+        <div class="seg" id="gateStyleSeg">
+          <button data-v="lab" class="active">Lab 35mm</button>
+          <button data-v="partial">Parziale</button>
+          <button data-v="full">4 Lati</button>
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Spessore filo nero</label><span class="val" id="v_gate_thickness">0.45%</span></div>
+          <input type="range" data-k="gate_thickness" data-def="0.45" min="0.1" max="1.8" step="0.05" value="0.45">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Asimmetria / Taglio</label><span class="val" id="v_gate_roughness">60%</span></div>
+          <input type="range" data-k="gate_roughness" data-def="60" min="0" max="100" step="1" value="60">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Micro-irregolarità</label><span class="val" id="v_gate_flecks">35%</span></div>
+          <input type="range" data-k="gate_flecks" data-def="35" min="0" max="100" step="1" value="35">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Nitidezza ↔ Morbidezza</label><span class="val" id="v_gate_softness">12%</span></div>
+          <input type="range" data-k="gate_softness" data-def="12" min="0" max="100" step="1" value="12">
+        </div>
+        <button class="small" id="randGateBtn">Cambia combinazione bordi</button>
+      </div>
+    </section>
+
+    <!-- 4. WHITE PRINT BORDER -->
+    <section class="layer" id="layer_border">
+      <div class="layer-head" onclick="toggleOpen('layer_border')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">Bordo Bianco (Stampa)</span>
+        </div>
+        <label class="switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="en_border">
+          <span class="track"></span>
+        </label>
+      </div>
+      <div class="layer-body">
+        <div class="seg" id="borderAspectSeg">
+          <button data-v="original" class="active">Orig.</button>
+          <button data-v="4:5" title="Rende verticale 4:5 (Instagram)">4:5 Vert.</button>
+          <button data-v="5:4" title="Rende orizzontale 5:4">5:4 Orizz.</button>
+          <button data-v="2:3" title="Rende verticale 2:3">2:3 Vert.</button>
+          <button data-v="3:2" title="Rende orizzontale 3:2">3:2 Orizz.</button>
+          <button data-v="1:1">1:1</button>
+          <button data-v="polaroid">Polaroid</button>
+        </div>
+        <div class="row">
+          <label>Colore carta</label>
+          <div class="swatches" id="borderColorSwatches">
+            <button class="swatch active" data-v="warm" style="background:#faf8f3" title="Bianco caldo (Baritata)"></button>
+            <button class="swatch" data-v="white" style="background:#ffffff" title="Bianco puro"></button>
+            <button class="swatch" data-v="cream" style="background:#f3ede0" title="Crema vintage"></button>
+            <button class="swatch" data-v="black" style="background:#141414" title="Nero camera oscura"></button>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Spessore cornice</label><span class="val" id="v_border_thickness">6.0%</span></div>
+          <input type="range" data-k="border_thickness" data-def="6" min="0" max="25" step="0.5" value="6">
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:9px;display:flex;flex-direction:column;gap:8px;">
+          <div class="row"><label>Ritaglio foto (prima del bordo)</label></div>
+          <div class="seg" id="cropAspectSeg">
+            <button data-v="" class="active">Nessuno</button>
+            <button data-v="4:5" title="Ritaglia a 4:5 per Instagram">4:5 IG</button>
+            <button data-v="1:1" title="Ritaglia a 1:1 quadrato">1:1</button>
+          </div>
+          <div class="slider-wrap" id="cropOffsetWrap" style="display:none">
+            <div class="row"><label>Sposta ritaglio</label><span class="val" id="v_crop_offset">0</span></div>
+            <input type="range" data-k="crop_offset" data-def="0" min="-100" max="100" step="2" value="0">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. GRAIN -->
+    <section class="layer" id="layer_grain">
+      <div class="layer-head" onclick="toggleOpen('layer_grain')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">Grana Pellicola</span>
+        </div>
+        <label class="switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="en_grain">
+          <span class="track"></span>
+        </label>
+      </div>
+      <div class="layer-body">
+        <div class="slider-wrap">
+          <div class="row"><label>Intensità grana</label><span class="val" id="v_grain_amount">24%</span></div>
+          <input type="range" data-k="grain_amount" data-def="24" min="0" max="100" step="1" value="24">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Dimensione</label><span class="val" id="v_grain_size">1.20</span></div>
+          <input type="range" data-k="grain_size" data-def="1.2" min="0.5" max="3.0" step="0.05" value="1.2">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Colore (Mono ↔ Chroma)</label><span class="val" id="v_grain_chroma">20%</span></div>
+          <input type="range" data-k="grain_chroma" data-def="20" min="0" max="100" step="1" value="20">
+        </div>
+        <button class="small" id="randGrainBtn">Cambia pattern grana</button>
+      </div>
+    </section>
+
+    <!-- 6. TONE & HALATION (OFF by default so you never bump tone sliders by mistake) -->
+    <section class="layer" id="layer_tone">
+      <div class="layer-head" onclick="toggleOpen('layer_tone')">
+        <div class="layer-title-wrap">
+          <span class="layer-chev">▸</span>
+          <span class="layer-title">Tono, Fade & Halation</span>
+        </div>
+        <label class="switch" onclick="event.stopPropagation()">
+          <input type="checkbox" id="en_tone">
+          <span class="track"></span>
+        </label>
+      </div>
+      <div class="layer-body">
+        <div class="slider-wrap">
+          <div class="row"><label>Halation (alone alte luci)</label><span class="val" id="v_halation">0%</span></div>
+          <input type="range" data-k="halation" data-def="0" min="0" max="100" step="1" value="0">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Fade (neri matte)</label><span class="val" id="v_fade">0%</span></div>
+          <input type="range" data-k="fade" data-def="0" min="0" max="100" step="1" value="0">
+        </div>
+        <div class="slider-wrap">
+          <div class="row"><label>Vignettatura</label><span class="val" id="v_vignette">0%</span></div>
+          <input type="range" data-k="vignette" data-def="0" min="0" max="100" step="1" value="0">
+        </div>
+        <details class="sub-details">
+          <summary>Regolazioni colore (Contrasto, Calore, Saturazione)</summary>
+          <div class="sub-grid">
+            <div class="slider-wrap">
+              <div class="row"><label>Contrasto</label><span class="val" id="v_contrast">0</span></div>
+              <input type="range" data-k="contrast" data-def="0" min="-40" max="40" step="1" value="0">
+            </div>
+            <div class="slider-wrap">
+              <div class="row"><label>Calore</label><span class="val" id="v_warmth">0</span></div>
+              <input type="range" data-k="warmth" data-def="0" min="-40" max="40" step="1" value="0">
+            </div>
+            <div class="slider-wrap">
+              <div class="row"><label>Tinta (Verde / Magenta)</label><span class="val" id="v_tint">0</span></div>
+              <input type="range" data-k="tint" data-def="0" min="-40" max="40" step="1" value="0">
+            </div>
+            <div class="slider-wrap">
+              <div class="row"><label>Saturazione</label><span class="val" id="v_saturation">0</span></div>
+              <input type="range" data-k="saturation" data-def="0" min="-100" max="60" step="1" value="0">
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script>
+const defaultConfig = () => ({
+  enabled: { lut: false, gate: false, border: false, grain: false, tone: false },
+  params: {
+    rotation: 0,
+    crop_aspect: '',
+    crop_offset: 0,
+    lut_id: 'builtin:gr2-positive-film',
+    lut_strength: 100,
+    contrast: 0,
+    fade: 0,
+    warmth: 0,
+    tint: 0,
+    saturation: 0,
+    halation: 0,
+    vignette: 0,
+    grain_amount: 24,
+    grain_size: 1.2,
+    grain_chroma: 20,
+    grain_seed: 42,
+    gate_style: 'lab',
+    gate_thickness: 0.45,
+    gate_roughness: 60,
+    gate_flecks: 35,
+    gate_softness: 12,
+    gate_seed: 7,
+    border_thickness: 2.0,
+    border_aspect: '4:5',
+    border_color: 'white',
+  }
+});
+
+const DEFAULT_FAVS = [
+  'nostalgic-negative',
+  'gregs-recipe',
+  'kodak-portra-400',
+  'kodachrome-64',
+  'classic-cuban-neg',
+  'summer-chrome',
+  'eddys-point-and-shoot',
+  'classic-continental',
+  'kodak-portra-800-v2',
+  'vibrant-arizona',
+  'last-summer-roll',
+  'reggies-portra',
+  'fujicolor-100-gold',
+  'kodak-ultramax-400',
+  'alpine-negative',
+  'bw-caitoclement',
+  'copenhagen-summer',
+  'leica-x',
+];
+
+function loadFavs() {
+  try {
+    const saved = localStorage.getItem('fxraw.studio.favs');
+    const set = new Set(saved ? JSON.parse(saved) : DEFAULT_FAVS);
+    if (!localStorage.getItem('fxraw.studio.favs.seeded_v3')) {
+      for (const s of DEFAULT_FAVS) set.add(s);
+      localStorage.setItem('fxraw.studio.favs', JSON.stringify([...set]));
+      localStorage.setItem('fxraw.studio.favs.seeded_v3', '1');
+    }
+    return set;
+  } catch {
+    return new Set(DEFAULT_FAVS);
+  }
+}
+
+const state = {
+  images: [],
+  luts: [],
+  recipes: [],
+  presets: [],
+  activeId: null,
+  selectedRecipe: 'provia-clean',
+  favOnly: true,
+  favs: loadFavs(),
+  baseKey: 'as-shot',
+  baseLabel: 'As Shot',
+  peeking: false,
+  previewUrl: null,
+  baseUrl: null,
+  abortCtrl: null,
+  timer: null,
+  history: [],
+  cfg: defaultConfig(),
+  zoom: { scale: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, stx: 0, sty: 0 },
+  hiResLoaded: false,
+  hiResTimer: null,
+  developed: {}, // imageId -> [{ base_key, label, slug }]
+};
+
+const $ = (id) => document.getElementById(id);
+
+function toggleOpen(id) {
+  $(id).classList.toggle('open');
+}
+
+function pushHistory() {
+  state.history.push(JSON.stringify(state.cfg));
+  if (state.history.length > 40) state.history.shift();
+  $('undoBtn').disabled = state.history.length === 0;
+}
+
+function undo() {
+  if (state.history.length === 0) return;
+  state.cfg = JSON.parse(state.history.pop());
+  $('undoBtn').disabled = state.history.length === 0;
+  syncUI();
+  schedulePreview(true);
+}
+
+function effectiveParams() {
+  const e = state.cfg.enabled;
+  const p = state.cfg.params;
+  return {
+    rotation: p.rotation || 0,
+    crop_aspect: p.crop_aspect || '',
+    crop_offset: p.crop_offset || 0,
+    lut_id: e.lut ? (p.lut_id || null) : null,
+    lut_strength: e.lut ? p.lut_strength : 0,
+    contrast: e.tone ? p.contrast : 0,
+    fade: e.tone ? p.fade : 0,
+    warmth: e.tone ? p.warmth : 0,
+    tint: e.tone ? p.tint : 0,
+    saturation: e.tone ? p.saturation : 0,
+    halation: e.tone ? p.halation : 0,
+    vignette: e.tone ? p.vignette : 0,
+    grain_amount: e.grain ? p.grain_amount : 0,
+    grain_size: p.grain_size,
+    grain_chroma: p.grain_chroma,
+    grain_seed: p.grain_seed,
+    gate_enabled: !!e.gate,
+    gate_style: p.gate_style,
+    gate_thickness: p.gate_thickness,
+    gate_roughness: p.gate_roughness,
+    gate_flecks: p.gate_flecks,
+    gate_softness: p.gate_softness,
+    gate_seed: p.gate_seed,
+    border_enabled: !!e.border,
+    border_thickness: p.border_thickness,
+    border_aspect: p.border_aspect,
+    border_color: p.border_color,
+  };
+}
+
+function showToast(msg, isErr = false) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast'; }, 3500);
+}
+
+async function init() {
+  const res = await fetch('/api/init');
+  const data = await res.json();
+  applyInitData(data);
+}
+
+function applyInitData(data) {
+  state.images = data.images || [];
+  state.luts = data.luts || [];
+  state.recipes = data.recipes || [];
+  state.presets = data.presets || [];
+  state.activeId = null;
+  state.developed = {};
+
+  state.folderNonce = Date.now();
+  $('folderLabel').textContent = data.folder || '';
+  $('folderLabel').title = data.folder || '';
+  const cam = $('camBadge');
+  cam.textContent = data.camera_connected ? 'X100VI connessa' : 'Modalità offline';
+  cam.className = 'pill ' + (data.camera_connected ? 'cam-on' : 'cam-off');
+
+  renderLuts();
+  renderRecipes($('recipeFilter').value || '');
+  renderPresets();
+  renderFilmstrip();
+  syncUI();
+
+  if (state.images.length > 0) {
+    selectImage(0);
+  } else {
+    $('emptyStage').style.display = 'block';
+    $('previewImg').style.display = 'none';
+    $('stageHud').style.display = 'none';
+    $('saveBtn').disabled = true;
+    $('dlBtn').disabled = true;
+    $('developBtn').disabled = true;
+  }
+}
+
+$('openFolderBtn').onclick = async () => {
+  const btn = $('openFolderBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/pick-folder', { method: 'POST' });
+    const data = await res.json();
+    if (data.cancelled) return;
+    if (!res.ok) {
+      showToast(data.error || 'Impossibile aprire la cartella', true);
+      return;
+    }
+    applyInitData(data);
+    showToast(`Aperta cartella: ${data.folder} (${(data.images || []).length} foto)`);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+function renderFilmstrip() {
+  $('imgCount').textContent = state.images.length;
+  const list = $('filmstrip');
+  list.innerHTML = '';
+  for (const im of state.images) {
+    const div = document.createElement('div');
+    div.className = 'thumb-item' + (im.id === state.activeId ? ' active' : '');
+    div.innerHTML = `
+      <img src="/api/images/${im.id}/thumb?v=${state.folderNonce || 0}" loading="lazy" alt="">
+      <div class="thumb-meta">
+        <div class="thumb-name" title="${im.name}">${im.name}</div>
+        <div class="thumb-tag">${im.is_raf ? 'RAW (.RAF)' : 'Immagine'}</div>
+      </div>
+    `;
+    div.onclick = () => selectImage(im.id);
+    list.appendChild(div);
+  }
+}
+
+function renderLuts() {
+  const sel = $('lutSelect');
+  sel.innerHTML = '';
+  for (const l of state.luts) {
+    const opt = document.createElement('option');
+    opt.value = l.id;
+    opt.textContent = l.name;
+    sel.appendChild(opt);
+  }
+  if (state.cfg.params.lut_id) sel.value = state.cfg.params.lut_id;
+}
+
+function toggleFav(slug) {
+  if (state.favs.has(slug)) state.favs.delete(slug);
+  else state.favs.add(slug);
+  try { localStorage.setItem('fxraw.studio.favs', JSON.stringify([...state.favs])); } catch {}
+  renderRecipes($('recipeFilter').value);
+}
+
+function renderRecipes(filter) {
+  const q = filter.trim().toLowerCase();
+  const list = $('recipeList');
+  list.innerHTML = '';
+  const favCount = state.recipes.filter(r => state.favs.has(r.slug)).length;
+  $('tabFavBtn').textContent = `★ Preferiti (${favCount})`;
+  $('tabAllBtn').textContent = `Tutte (${state.recipes.length})`;
+  $('tabFavBtn').classList.toggle('active', state.favOnly);
+  $('tabAllBtn').classList.toggle('active', !state.favOnly);
+
+  const filtered = state.recipes.filter(r => {
+    if (state.favOnly && !q && !state.favs.has(r.slug)) return false;
+    if (state.favOnly && q && !state.favs.has(r.slug)) return false;
+    return !q || r.name.toLowerCase().includes(q) || r.slug.toLowerCase().includes(q) || r.film_sim.toLowerCase().includes(q);
+  });
+  filtered.sort((a, b) => {
+    if (state.favOnly) {
+      const ia = DEFAULT_FAVS.indexOf(a.slug);
+      const ib = DEFAULT_FAVS.indexOf(b.slug);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+    }
+    if (a.slug === 'provia-clean') return -1;
+    if (b.slug === 'provia-clean') return 1;
+    if (a.slug === 'ricoh-gr2-positive-film') return -1;
+    if (b.slug === 'ricoh-gr2-positive-film') return 1;
+    return a.name.localeCompare(b.name);
+  });
+  const devList = state.activeId !== null ? (state.developed[state.activeId] || []) : [];
+  const cachedSlugs = new Set(devList.map(v => v.slug).filter(Boolean));
+  for (const r of filtered) {
+    const row = document.createElement('div');
+    row.className = 'recipe-row' + (r.slug === state.selectedRecipe ? ' selected' : '');
+    const isFav = state.favs.has(r.slug);
+    const dot = cachedSlugs.has(r.slug) ? '<span class="cached-dot" title="Già sviluppata su questa foto"></span>' : '';
+    row.innerHTML = `<button class="star-btn ${isFav ? 'on' : ''}" title="Preferito">${isFav ? '★' : '☆'}</button>${dot}<span class="rn" style="flex:1" title="${r.name}">${r.name}</span><span class="rs">${r.film_sim}</span>`;
+    row.querySelector('.star-btn').onclick = (ev) => {
+      ev.stopPropagation();
+      toggleFav(r.slug);
+    };
+    row.onclick = () => {
+      state.selectedRecipe = r.slug;
+      const existing = devList.find(v => v.slug === r.slug);
+      if (existing) {
+        switchBase(existing.base_key, existing.label);
+      }
+      renderRecipes($('recipeFilter').value);
+    };
+    list.appendChild(row);
+  }
+  $('recipeFilter').placeholder = state.favOnly
+    ? `Cerca nei ${favCount} preferiti...`
+    : `Cerca tra ${state.recipes.length} ricette (es. provia, portra, gr2)...`;
+}
+
+function renderPresets() {
+  const box = $('presetsList');
+  box.innerHTML = '';
+  for (const pr of state.presets) {
+    const btn = document.createElement('button');
+    btn.className = 'preset-btn';
+    btn.innerHTML = `<div class="pn">${pr.name}</div><div class="pd">${pr.desc}</div>`;
+    btn.onclick = () => {
+      pushHistory();
+      const d = defaultConfig();
+      const pp = pr.params || {};
+      const curRot = state.cfg.params.rotation || 0;
+      d.params = { ...d.params, ...pp, rotation: curRot };
+      d.enabled.lut = !!pp.lut_id;
+      d.enabled.gate = !!pp.gate_enabled;
+      d.enabled.border = !!pp.border_enabled;
+      d.enabled.grain = (pp.grain_amount || 0) > 0.5;
+      d.enabled.tone =
+        Math.abs(pp.contrast || 0) > 0.1 ||
+        (pp.fade || 0) > 0.5 ||
+        Math.abs(pp.warmth || 0) > 0.1 ||
+        Math.abs(pp.tint || 0) > 0.1 ||
+        Math.abs(pp.saturation || 0) > 0.1 ||
+        (pp.halation || 0) > 0.5 ||
+        (pp.vignette || 0) > 0.5;
+      if (!d.params.lut_id && state.luts.length > 0) d.params.lut_id = state.luts[0].id;
+      if (d.params.grain_amount === 0) d.params.grain_amount = 24;
+      state.cfg = d;
+      syncUI();
+      schedulePreview(true);
+    };
+    box.appendChild(btn);
+  }
+}
+
+function syncUI() {
+  const { enabled: e, params: p } = state.cfg;
+  for (const key of ['lut', 'gate', 'border', 'grain', 'tone']) {
+    $('en_' + key).checked = !!e[key];
+    $('layer_' + key).classList.toggle('is-on', !!e[key]);
+  }
+  if (p.lut_id) $('lutSelect').value = p.lut_id;
+
+  document.querySelectorAll('#gateStyleSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.v === p.gate_style)
+  );
+  document.querySelectorAll('#borderAspectSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.v === p.border_aspect)
+  );
+  document.querySelectorAll('#cropAspectSeg button').forEach(b =>
+    b.classList.toggle('active', b.dataset.v === (p.crop_aspect || ''))
+  );
+  $('crop45Btn').classList.toggle('active', p.crop_aspect === '4:5');
+  $('cropOffsetWrap').style.display = p.crop_aspect ? 'flex' : 'none';
+  document.querySelectorAll('#borderColorSwatches .swatch').forEach(b =>
+    b.classList.toggle('active', b.dataset.v === p.border_color)
+  );
+
+  document.querySelectorAll('input[type="range"][data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (k in p) {
+      el.value = p[k];
+      updateValLabel(el, k, p[k]);
+    }
+  });
+}
+
+function updateValLabel(el, k, v) {
+  const out = $('v_' + k);
+  if (!out) return;
+  const num = Number(v);
+  const def = Number(el.dataset.def);
+  const pct = ['lut_strength', 'fade', 'halation', 'vignette', 'grain_amount', 'grain_chroma', 'gate_roughness', 'gate_flecks', 'gate_softness'];
+  if (k === 'grain_size') out.textContent = num.toFixed(2);
+  else if (k === 'gate_thickness') out.textContent = num.toFixed(2) + '%';
+  else if (k === 'border_thickness') out.textContent = num.toFixed(1) + '%';
+  else if (pct.includes(k)) out.textContent = Math.round(num) + '%';
+  else out.textContent = (num > 0 ? '+' : '') + Math.round(num);
+  out.classList.toggle('changed', Math.abs(num - def) > 0.01);
+}
+
+function getVersions(id) {
+  if (!state.developed[id]) {
+    state.developed[id] = [{ base_key: 'as-shot', label: 'As Shot', slug: null }];
+  }
+  return state.developed[id];
+}
+
+function recordVersion(id, base_key, label, slug) {
+  const list = getVersions(id);
+  if (!list.some(v => v.base_key === base_key)) {
+    list.push({ base_key, label, slug });
+  }
+  renderVersions();
+}
+
+function switchBase(base_key, label) {
+  if (state.activeId === null) return;
+  state.baseKey = base_key;
+  state.baseLabel = label;
+  $('baseBadge').textContent = `Base: ${label}`;
+  $('recipeBadge').textContent = label;
+  state.baseUrl = `/api/images/${state.activeId}/base/${encodeURIComponent(base_key)}?rot=${state.cfg.params.rotation || 0}&t=${Date.now()}`;
+  renderVersions();
+  schedulePreview(true);
+}
+
+function renderVersions() {
+  const box = $('versionsBox');
+  if (state.activeId === null) { box.classList.remove('show'); return; }
+  const list = getVersions(state.activeId);
+  if (list.length <= 1) { box.classList.remove('show'); return; }
+  box.classList.add('show');
+  const pills = $('verPills');
+  pills.innerHTML = '';
+  for (const v of list) {
+    const btn = document.createElement('button');
+    btn.className = 'ver-pill' + (v.base_key === state.baseKey ? ' active' : '');
+    btn.textContent = v.label;
+    btn.onclick = () => {
+      if (v.slug) state.selectedRecipe = v.slug;
+      switchBase(v.base_key, v.label);
+      renderRecipes($('recipeFilter').value);
+    };
+    pills.appendChild(btn);
+  }
+}
+
+function stepVersion(dir) {
+  if (state.activeId === null) return;
+  const list = getVersions(state.activeId);
+  if (list.length <= 1) return;
+  const idx = list.findIndex(v => v.base_key === state.baseKey);
+  const next = list[(idx + dir + list.length) % list.length];
+  if (next.slug) state.selectedRecipe = next.slug;
+  switchBase(next.base_key, next.label);
+  renderRecipes($('recipeFilter').value);
+}
+
+$('prevVerBtn').onclick = () => stepVersion(-1);
+$('nextVerBtn').onclick = () => stepVersion(1);
+
+function selectImage(id) {
+  state.activeId = id;
+  getVersions(id);
+  state.baseKey = 'as-shot';
+  state.baseLabel = 'As Shot';
+  const im = state.images.find(x => x.id === id);
+  $('emptyStage').style.display = 'none';
+  $('previewImg').style.display = 'block';
+  $('stageHud').style.display = 'flex';
+  $('activeFileName').textContent = im ? im.name : '';
+  $('baseBadge').textContent = 'Base: As Shot';
+  $('recipeBadge').textContent = 'As Shot';
+  $('saveBtn').disabled = false;
+  $('dlBtn').disabled = false;
+  $('developBtn').disabled = !(im && im.is_raf);
+  state.cfg.params.rotation = 0;
+  state.baseUrl = `/api/images/${id}/base/as-shot?rot=0&t=${Date.now()}`;
+  state.lastGuess = null;
+  $('guessBox').classList.remove('show');
+  renderVersions();
+  resetZoom();
+  renderFilmstrip();
+  renderRecipes($('recipeFilter').value);
+  schedulePreview(true);
+  fetchGuess(id);
+}
+
+function rotatePhoto(delta) {
+  if (state.activeId === null) return;
+  pushHistory();
+  const next = ((state.cfg.params.rotation || 0) + delta + 360) % 360;
+  state.cfg.params.rotation = next;
+  state.baseUrl = `/api/images/${state.activeId}/base/${encodeURIComponent(state.baseKey)}?rot=${next}&t=${Date.now()}`;
+  resetZoom();
+  schedulePreview(true);
+}
+
+$('rotLeftBtn').onclick = () => rotatePhoto(-90);
+$('rotRightBtn').onclick = () => rotatePhoto(90);
+
+async function fetchGuess(id) {
+  try {
+    const res = await fetch(`/api/images/${id}/guess`);
+    const data = await res.json();
+    if (state.activeId !== id) return;
+    const matches = data.matches || [];
+    state.lastGuess = data;
+    if (matches.length === 0) {
+      $('guessBox').classList.remove('show');
+      return;
+    }
+    const sim = data.film_sim ? ` · ${data.film_sim}` : '';
+    $('guessHead').textContent = `Probabile As Shot${sim}`;
+    const box = $('guessChips');
+    box.innerHTML = '';
+    for (const m of matches.slice(0, 3)) {
+      const btn = document.createElement('button');
+      btn.className = 'guess-chip';
+      btn.innerHTML = `<span>${m.name}</span><span class="pct">${Math.round(m.percent)}%</span>`;
+      btn.title = `Seleziona ${m.name}`;
+      btn.onclick = () => {
+        state.selectedRecipe = m.slug;
+        if (!state.favs.has(m.slug)) state.favOnly = false;
+        renderRecipes($('recipeFilter').value);
+      };
+      box.appendChild(btn);
+    }
+    $('guessBox').classList.add('show');
+    if (state.baseKey === 'as-shot') {
+      const top = matches[0];
+      $('baseBadge').textContent = `Base: As Shot (~${top.name} ${Math.round(top.percent)}%)`;
+      $('recipeBadge').textContent = `~${top.name}`;
+    }
+  } catch {}
+}
+
+// Zoom & Pan: resizes actual layout width/height (NOT CSS transform: scale)
+// so the browser renders real 4000px Retina pixels razor-sharp at any zoom!
+function computeFitSize() {
+  const img = $('previewImg');
+  const stage = $('stage');
+  const nw = img.naturalWidth || 1500;
+  const nh = img.naturalHeight || 1000;
+  const availW = Math.max(100, stage.clientWidth - 52);
+  const availH = Math.max(100, stage.clientHeight - 52);
+  const s = Math.min(availW / nw, availH / nh);
+  return { w: nw * s, h: nh * s };
+}
+
+function applyZoom() {
+  const z = state.zoom;
+  const img = $('previewImg');
+  const stage = $('stage');
+  if (z.scale <= 1.001) {
+    z.scale = 1; z.tx = 0; z.ty = 0;
+  }
+  const fit = computeFitSize();
+  img.style.width = `${Math.round(fit.w * z.scale)}px`;
+  img.style.height = `${Math.round(fit.h * z.scale)}px`;
+  img.style.transform = `translate3d(${Math.round(z.tx)}px, ${Math.round(z.ty)}px, 0)`;
+  stage.classList.toggle('can-pan', z.scale > 1.01);
+  $('zoomResetBtn').textContent = z.scale <= 1.01 ? 'Adatta' : `${Math.round(z.scale * 100)}%`;
+  $('loupeBtn').classList.toggle('active', z.scale > 1.01);
+
+  // When zoomed in, automatically upgrade preview to crisp 4000px hi-res!
+  if (z.scale > 1.35 && !state.hiResLoaded) {
+    clearTimeout(state.hiResTimer);
+    state.hiResTimer = setTimeout(() => fetchPreview(true), 120);
+  }
+}
+
+$('previewImg').addEventListener('load', () => applyZoom());
+window.addEventListener('resize', () => applyZoom());
+
+function resetZoom() {
+  state.zoom.scale = 1; state.zoom.tx = 0; state.zoom.ty = 0;
+  applyZoom();
+}
+
+function zoomAt(newScale, clientX, clientY) {
+  const z = state.zoom;
+  const clamped = Math.max(1, Math.min(6, newScale));
+  if (clamped <= 1.01) { resetZoom(); return; }
+  const rect = $('stage').getBoundingClientRect();
+  const cx = (clientX ?? (rect.left + rect.width / 2)) - (rect.left + rect.width / 2);
+  const cy = (clientY ?? (rect.top + rect.height / 2)) - (rect.top + rect.height / 2);
+  const ratio = clamped / z.scale;
+  z.tx = cx - (cx - z.tx) * ratio;
+  z.ty = cy - (cy - z.ty) * ratio;
+  z.scale = clamped;
+  applyZoom();
+}
+
+$('zoomInBtn').onclick = () => zoomAt(state.zoom.scale * 1.45);
+$('zoomOutBtn').onclick = () => zoomAt(state.zoom.scale / 1.45);
+$('zoomResetBtn').onclick = resetZoom;
+$('loupeBtn').onclick = () => {
+  if (state.zoom.scale > 1.05) resetZoom();
+  else zoomAt(2.8);
+};
+
+$('stage').addEventListener('wheel', (e) => {
+  if (state.activeId === null) return;
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+  zoomAt(state.zoom.scale * factor, e.clientX, e.clientY);
+}, { passive: false });
+
+$('previewImg').addEventListener('dblclick', (e) => {
+  if (state.zoom.scale > 1.05) resetZoom();
+  else zoomAt(2.8, e.clientX, e.clientY);
+});
+
+$('stage').addEventListener('pointerdown', (e) => {
+  if (state.zoom.scale <= 1.01 || e.target.closest('.stage-hud')) return;
+  const z = state.zoom;
+  z.dragging = true;
+  z.sx = e.clientX; z.sy = e.clientY;
+  z.stx = z.tx; z.sty = z.ty;
+  $('stage').classList.add('panning');
+  $('stage').setPointerCapture(e.pointerId);
+});
+
+$('stage').addEventListener('pointermove', (e) => {
+  const z = state.zoom;
+  if (!z.dragging) return;
+  z.tx = z.stx + (e.clientX - z.sx);
+  z.ty = z.sty + (e.clientY - z.sy);
+  applyZoom();
+});
+
+$('stage').addEventListener('pointerup', (e) => {
+  if (!state.zoom.dragging) return;
+  state.zoom.dragging = false;
+  $('stage').classList.remove('panning');
+  try { $('stage').releasePointerCapture(e.pointerId); } catch {}
+});
+
+function schedulePreview(immediate = false) {
+  if (state.activeId === null) return;
+  state.hiResLoaded = false;
+  clearTimeout(state.timer);
+  clearTimeout(state.hiResTimer);
+  state.timer = setTimeout(() => {
+    fetchPreview(false).then(() => {
+      if (state.zoom.scale > 1.35) {
+        clearTimeout(state.hiResTimer);
+        state.hiResTimer = setTimeout(() => fetchPreview(true), 220);
+      }
+    });
+  }, immediate ? 0 : 75);
+}
+
+async function fetchPreview(hiRes = false) {
+  if (state.activeId === null) return;
+  if (state.abortCtrl) state.abortCtrl.abort();
+  state.abortCtrl = new AbortController();
+  try {
+    const res = await fetch('/api/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image_id: state.activeId,
+        base_key: state.baseKey,
+        params: effectiveParams(),
+        hi_res: hiRes,
+      }),
+      signal: state.abortCtrl.signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'render error' }));
+      showToast(err.error || 'Errore render', true);
+      return;
+    }
+    const ms = res.headers.get('X-Render-Ms');
+    if (ms) $('timingLabel').textContent = hiRes ? `${ms} ms (HD)` : `${ms} ms`;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = url;
+    state.hiResLoaded = hiRes;
+    if (!state.peeking) $('previewImg').src = url;
+  } catch (e) {
+    if (e.name !== 'AbortError') showToast('Errore preview: ' + e.message, true);
+  }
+}
+
+// Module toggles: turning ON automatically opens the card; turning OFF collapses it!
+for (const key of ['lut', 'gate', 'border', 'grain', 'tone']) {
+  $('en_' + key).addEventListener('change', (e) => {
+    pushHistory();
+    const on = e.target.checked;
+    state.cfg.enabled[key] = on;
+    $('layer_' + key).classList.toggle('is-on', on);
+    $('layer_' + key).classList.toggle('open', on);
+    schedulePreview(true);
+  });
+}
+
+// Sliders: push history on pointerdown, live preview on input, double-click resets slider
+document.querySelectorAll('input[type="range"][data-k]').forEach(el => {
+  el.addEventListener('pointerdown', () => pushHistory());
+  el.addEventListener('input', () => {
+    const k = el.dataset.k;
+    const v = parseFloat(el.value);
+    state.cfg.params[k] = v;
+    updateValLabel(el, k, v);
+    schedulePreview(false);
+  });
+  el.addEventListener('dblclick', () => {
+    pushHistory();
+    const k = el.dataset.k;
+    const def = parseFloat(el.dataset.def);
+    state.cfg.params[k] = def;
+    el.value = def;
+    updateValLabel(el, k, def);
+    schedulePreview(true);
+  });
+});
+
+$('lutSelect').addEventListener('change', (e) => {
+  pushHistory();
+  state.cfg.params.lut_id = e.target.value;
+  schedulePreview(true);
+});
+
+document.querySelectorAll('#gateStyleSeg button').forEach(btn => {
+  btn.onclick = () => {
+    pushHistory();
+    state.cfg.params.gate_style = btn.dataset.v;
+    syncUI();
+    schedulePreview(true);
+  };
+});
+document.querySelectorAll('#borderAspectSeg button').forEach(btn => {
+  btn.onclick = () => {
+    pushHistory();
+    state.cfg.params.border_aspect = btn.dataset.v;
+    syncUI();
+    schedulePreview(true);
+  };
+});
+document.querySelectorAll('#cropAspectSeg button').forEach(btn => {
+  btn.onclick = () => {
+    pushHistory();
+    state.cfg.params.crop_aspect = btn.dataset.v;
+    state.cfg.params.crop_offset = 0;
+    syncUI();
+    schedulePreview(true);
+  };
+});
+$('crop45Btn').onclick = () => {
+  if (state.activeId === null) return;
+  pushHistory();
+  state.cfg.params.crop_aspect = state.cfg.params.crop_aspect === '4:5' ? '' : '4:5';
+  state.cfg.params.crop_offset = 0;
+  syncUI();
+  schedulePreview(true);
+};
+document.querySelectorAll('#borderColorSwatches .swatch').forEach(btn => {
+  btn.onclick = () => {
+    pushHistory();
+    state.cfg.params.border_color = btn.dataset.v;
+    syncUI();
+    schedulePreview(true);
+  };
+});
+
+$('randGateBtn').onclick = () => {
+  pushHistory();
+  state.cfg.params.gate_seed = Math.floor(Math.random() * 100000);
+  schedulePreview(true);
+};
+$('randGrainBtn').onclick = () => {
+  pushHistory();
+  state.cfg.params.grain_seed = Math.floor(Math.random() * 100000);
+  schedulePreview(true);
+};
+$('recipeFilter').addEventListener('input', (e) => renderRecipes(e.target.value));
+$('tabFavBtn').onclick = () => { state.favOnly = true; renderRecipes($('recipeFilter').value); };
+$('tabAllBtn').onclick = () => { state.favOnly = false; renderRecipes($('recipeFilter').value); };
+
+$('undoBtn').onclick = undo;
+$('resetAllBtn').onclick = () => {
+  pushHistory();
+  state.cfg = defaultConfig();
+  for (const key of ['lut', 'gate', 'border', 'grain', 'tone']) {
+    $('layer_' + key).classList.remove('open');
+  }
+  syncUI();
+  schedulePreview(true);
+};
+
+// Develop RAF on Fuji camera
+$('developBtn').onclick = async () => {
+  if (state.activeId === null || !state.selectedRecipe) return;
+  const btn = $('developBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sviluppo...';
+  showToast('Sviluppo su Fujifilm X100VI in corso...');
+  try {
+    const res = await fetch('/api/develop-base', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: state.activeId, recipe_slug: state.selectedRecipe }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || 'Errore fotocamera', true);
+      return;
+    }
+    recordVersion(state.activeId, data.base_key, data.label, state.selectedRecipe);
+    switchBase(data.base_key, data.label);
+    renderRecipes($('recipeFilter').value);
+    showToast(data.cached ? `Base in cache: ${data.label}` : `Sviluppata su X100VI: ${data.label}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Sviluppa su X100VI';
+  }
+};
+
+$('asShotBtn').onclick = () => {
+  if (state.activeId === null) return;
+  switchBase('as-shot', 'As Shot');
+};
+
+// Export & Download
+$('saveBtn').onclick = async () => {
+  if (state.activeId === null) return;
+  $('saveBtn').disabled = true;
+  showToast('Esportazione a piena risoluzione...');
+  try {
+    const res = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: state.activeId, base_key: state.baseKey, params: effectiveParams() }),
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Errore export', true); return; }
+    const mb = (data.bytes / (1024 * 1024)).toFixed(1);
+    showToast(`Salvato (${data.width}×${data.height}, ${mb} MB): ${data.path}`);
+  } finally { $('saveBtn').disabled = false; }
+};
+
+$('dlBtn').onclick = async () => {
+  if (state.activeId === null) return;
+  $('dlBtn').disabled = true;
+  showToast('Preparazione download Full-Res...');
+  try {
+    const res = await fetch('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_id: state.activeId, base_key: state.baseKey, params: effectiveParams() }),
+    });
+    if (!res.ok) { showToast('Errore download', true); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    const im = state.images.find(x => x.id === state.activeId);
+    const stem = (im ? im.name : 'photo').replace(/\.[^.]+$/, '');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${stem}-studio.jpg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } finally { $('dlBtn').disabled = false; }
+};
+
+// Peek original + Cmd+Z Undo
+function setPeek(on) {
+  if (state.activeId === null) return;
+  state.peeking = on;
+  $('previewImg').src = on ? state.baseUrl : (state.previewUrl || state.baseUrl);
+}
+$('peekBtn').addEventListener('mousedown', () => setPeek(true));
+$('peekBtn').addEventListener('mouseup', () => setPeek(false));
+$('peekBtn').addEventListener('mouseleave', () => { if (state.peeking) setPeek(false); });
+window.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    undo();
+    return;
+  }
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') {
+    e.preventDefault();
+    if (!state.peeking) setPeek(true);
+  }
+  if (document.activeElement.tagName !== 'INPUT') {
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(state.zoom.scale * 1.35); }
+    else if (e.key === '-') { e.preventDefault(); zoomAt(state.zoom.scale / 1.35); }
+    else if (e.key === '0') { e.preventDefault(); resetZoom(); }
+    else if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      rotatePhoto(e.shiftKey ? -90 : 90);
+    }
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && state.peeking) setPeek(false);
+});
+
+// Upload photos & LUTs
+const dz = $('dropzone');
+dz.onclick = () => $('fileInput').click();
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault(); dz.classList.remove('over');
+  handlePhotoFiles(e.dataTransfer.files);
+});
+$('fileInput').addEventListener('change', (e) => handlePhotoFiles(e.target.files));
+
+async function handlePhotoFiles(files) {
+  for (const f of files) {
+    showToast(`Caricamento ${f.name}...`);
+    const res = await fetch('/api/upload', { method: 'POST', headers: { 'X-Filename': f.name }, body: f });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Upload fallito', true); continue; }
+    state.images.push(data);
+    renderFilmstrip();
+    selectImage(data.id);
+    showToast(`Caricato ${data.name}`);
+  }
+}
+
+$('uploadLutBtn').onclick = () => $('lutInput').click();
+$('lutInput').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const res = await fetch('/api/upload-lut', { method: 'POST', headers: { 'X-Filename': f.name }, body: f });
+  const data = await res.json();
+  if (!res.ok) { showToast(data.error || 'Errore LUT', true); return; }
+  pushHistory();
+  state.luts.push(data);
+  state.cfg.params.lut_id = data.id;
+  state.cfg.enabled.lut = true;
+  renderLuts();
+  syncUI();
+  schedulePreview(true);
+  showToast(`LUT caricato: ${data.name}`);
+});
+
+init();
+</script>
+</body>
+</html>

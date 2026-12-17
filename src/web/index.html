@@ -360,7 +360,37 @@ const S = {
   edits: {}, editSeq: 0, mineOnly: false,
   matchOpts: { mStart: "", mMax: "60" },
 };
-try { S.favs = new Set(JSON.parse(localStorage.getItem("fxraw.favs") || "[]")); } catch {}
+const DEFAULT_FAVS = [
+  "nostalgic-negative",
+  "gregs-recipe",
+  "kodak-portra-400",
+  "kodachrome-64",
+  "classic-cuban-neg",
+  "summer-chrome",
+  "eddys-point-and-shoot",
+  "classic-continental",
+  "kodak-portra-800-v2",
+  "vibrant-arizona",
+  "last-summer-roll",
+  "reggies-portra",
+  "fujicolor-100-gold",
+  "kodak-ultramax-400",
+  "alpine-negative",
+  "bw-caitoclement",
+  "copenhagen-summer",
+  "leica-x",
+];
+try {
+  const saved = localStorage.getItem("fxraw.favs");
+  S.favs = new Set(saved ? JSON.parse(saved) : DEFAULT_FAVS);
+  if (!localStorage.getItem("fxraw.favs.seeded_v3")) {
+    for (const slug of DEFAULT_FAVS) S.favs.add(slug);
+    localStorage.setItem("fxraw.favs", JSON.stringify([...S.favs]));
+    localStorage.setItem("fxraw.favs.seeded_v3", "1");
+  }
+} catch {
+  S.favs = new Set(DEFAULT_FAVS);
+}
 try { S.mode = localStorage.getItem("fxraw.mode") || "compare"; } catch {}
 
 async function api(path, opts) {
@@ -524,8 +554,9 @@ function renderChips() {
   const sims = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
   const mine = S.recipes.filter((r) => r.mine).length;
   if (!mine) S.mineOnly = false;
+  const favCount = S.recipes.filter((r) => S.favs.has(r.slug)).length;
   $("chips").innerHTML =
-    `<button class="chip ${S.favOnly ? "on" : ""}" data-fav="1">★ Favorites</button>` +
+    `<button class="chip ${S.favOnly ? "on" : ""}" data-fav="1">★ Favorites <span style="opacity:.6">${favCount}</span></button>` +
     (mine ? `<button class="chip ${S.mineOnly ? "on" : ""}" data-mine="1" title="Recipes you saved">✎ Mine <span style="opacity:.6">${mine}</span></button>` : "") +
     sims.map((s) => `<button class="chip ${S.sim === s ? "on" : ""}" data-sim="${s}">${esc(simLabel(s))} <span style="opacity:.6">${counts[s]}</span></button>`).join("");
 }

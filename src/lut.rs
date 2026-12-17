@@ -215,6 +215,18 @@ pub fn is_valid_spec(spec: &str) -> bool {
     !trimmed.is_empty() && trimmed.to_ascii_lowercase().ends_with(".cube")
 }
 
+/// Load a built-in (`builtin:gr2-positive-film`) or file-path `.cube` 3D LUT.
+pub fn load_lut(spec: &str) -> Result<Lut3D, String> {
+    if spec == BUILTIN_GR2_POSITIVE {
+        Ok(GR2_POSITIVE_LUT.clone())
+    } else {
+        let path = Path::new(spec);
+        let text = fs::read_to_string(path)
+            .map_err(|e| format!("could not read LUT '{}': {e}", path.display()))?;
+        Lut3D::parse(&text).map_err(|e| format!("invalid LUT '{}': {e}", path.display()))
+    }
+}
+
 /// Apply a built-in (`builtin:gr2-positive-film`) or file-path `.cube` 3D LUT
 /// to JPEG bytes, returning a re-encoded high-quality JPEG with all original
 /// EXIF/XMP/ICC segments preserved.
@@ -223,11 +235,7 @@ pub fn apply_to_jpeg(jpeg_bytes: &[u8], spec: &str) -> Result<Vec<u8>, String> {
     let lut: &Lut3D = if spec == BUILTIN_GR2_POSITIVE {
         &GR2_POSITIVE_LUT
     } else {
-        let path = Path::new(spec);
-        let text = fs::read_to_string(path)
-            .map_err(|e| format!("could not read LUT '{}': {e}", path.display()))?;
-        owned_lut = Lut3D::parse(&text)
-            .map_err(|e| format!("invalid LUT '{}': {e}", path.display()))?;
+        owned_lut = load_lut(spec)?;
         &owned_lut
     };
 
@@ -249,7 +257,7 @@ pub fn apply_to_jpeg(jpeg_bytes: &[u8], spec: &str) -> Result<Vec<u8>, String> {
 
 /// Copy APP1 (EXIF/XMP) and APP2 (ICC) metadata segments from `original` into
 /// `reencoded` right after SOI (and any leading APP0/JFIF header).
-fn preserve_jpeg_metadata(original: &[u8], reencoded: &[u8]) -> Vec<u8> {
+pub fn preserve_jpeg_metadata(original: &[u8], reencoded: &[u8]) -> Vec<u8> {
     if original.len() < 4
         || reencoded.len() < 4
         || original[0] != 0xFF

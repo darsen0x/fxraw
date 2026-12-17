@@ -9,5 +9,6 @@ pub mod matcher;
 pub mod profile;
 pub mod ptp;
 pub mod recipes;
+pub mod studio;
 pub mod ui;
 pub mod web;
